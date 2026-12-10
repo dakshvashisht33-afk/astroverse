@@ -1,35 +1,60 @@
-import axios from 'axios';
+import axios, { AxiosError } from 'axios';
+
+export const TOKEN_KEY = 'token';
 
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000',
-  // Fail visibly if the local API is unavailable instead of leaving the UI
-  // on an endless loading screen.
+  headers: { 'Content-Type': 'application/json' },
+  // Fail visibly instead of leaving a page on an endless loading state.
   timeout: 20000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
 });
 
-// Add a request interceptor to attach the JWT token to every request
+// Attach the login token to every request.
 api.interceptors.request.use((config) => {
-  const token = typeof window === 'undefined' ? null : localStorage.getItem('token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
+  const token = typeof window === 'undefined' ? null : getToken();
+  if (token) config.headers.Authorization = `Bearer ${token}`;
   return config;
-}, (error) => {
-  return Promise.reject(error);
 });
+
+export function getToken() {
+  try { return localStorage.getItem(TOKEN_KEY); } catch { return null; }
+}
+export function setToken(token: string) {
+  try { localStorage.setItem(TOKEN_KEY, token); } catch { /* storage unavailable */ }
+}
+export function clearToken() {
+  try { localStorage.removeItem(TOKEN_KEY); } catch { /* storage unavailable */ }
+}
+
+/** Only allow redirects back into this app after login. */
+export const safeNext = (next: string | null) =>
+  next && next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/auth') ? next : '/dashboard';
+
+/** True when the backend could not be reached at all (as opposed to returning an error). */
+export const isOffline = (err: unknown) => err instanceof AxiosError && !err.response;
+
+/** True when the server rejected the login token. */
+export const isUnauthorized = (err: unknown) => err instanceof AxiosError && err.response?.status === 401;
+
+/** Turns any API error into one readable sentence. */
+export const errorMessage = (err: unknown, fallback = 'Something went wrong. Please try again.') => {
+  if (err instanceof AxiosError) {
+    const detail = err.response?.data?.detail;
+    if (typeof detail === 'string') return detail;
+    // FastAPI validation errors arrive as a list of { loc, msg }.
+    if (Array.isArray(detail) && detail.length) {
+      return detail
+        .map((d: { loc?: unknown[]; msg?: string }) => {
+          const field = Array.isArray(d.loc) ? String(d.loc[d.loc.length - 1]) : '';
+          const msg = (d.msg || '').replace(/^value is not a valid email address: /i, '');
+          return field && field !== 'body' ? `${field[0].toUpperCase()}${field.slice(1)}: ${msg}` : msg;
+        })
+        .join(' ');
+    }
+    if (err.code === 'ECONNABORTED') return 'The server took too long to answer. Please try again.';
+    if (!err.response) return 'Can’t reach the AstroVerse server right now. Please try again in a moment.';
+  }
+  return fallback;
+};
 
 export default api;
-
-export function getApiErrorMessage(error: unknown, fallback: string): string {
-  if (!axios.isAxiosError(error)) return fallback;
-
-  const detail = error.response?.data?.detail;
-  if (typeof detail === 'string') return detail;
-  if (error.code === 'ERR_NETWORK') {
-    return 'Cannot reach the backend at 127.0.0.1:8000. Make sure the Python server is running.';
-  }
-  return error.message || fallback;
-}

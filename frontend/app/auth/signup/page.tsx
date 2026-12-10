@@ -1,63 +1,79 @@
 'use client';
 
-import React, { useState } from 'react';
-import api, { getApiErrorMessage } from '@/lib/api';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import clsx from 'clsx';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import AuthFrame from '@/components/AuthFrame';
+import { Notice } from '@/components/ui';
+import api, { errorMessage, setToken } from '@/lib/api';
+import { useAstro } from '@/lib/data';
 import { useLanguage } from '@/lib/i18n';
 
-export default function SignupPage() {
+const MIN = 8;
+
+function SignupForm() {
+  const { t } = useLanguage();
+  const router = useRouter();
+  const params = useSearchParams();
+  const { signedIn } = useAstro();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const router = useRouter();
-  const { t } = useLanguage();
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const strongEnough = password.length >= MIN;
 
-  const handleSignup = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!strongEnough) { setError(`Please use at least ${MIN} characters.`); return; }
+    setBusy(true); setError(null);
     try {
-      await api.post('/auth/signup', { email, password });
-      alert('Account created! Please login.');
-      router.push('/auth/login');
-    } catch (error: unknown) {
-      alert(getApiErrorMessage(error, 'Signup failed'));
+      await api.post('/auth/signup', { email: email.trim(), password });
+      const body = new URLSearchParams({ username: email.trim(), password });
+      const res = await api.post('/auth/login', body, { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+      setToken(res.data.access_token);
+      signedIn();
+      router.replace('/onboarding');
+    } catch (err) {
+      setError(errorMessage(err, 'Sign up failed. Please try again.'));
+      setBusy(false);
     }
   };
 
   return (
-    <div className="auth-shell min-h-screen flex items-center justify-center text-white p-4">
-      <div className="auth-panel max-w-md w-full space-y-8 p-8 bg-slate-800 rounded-xl shadow-2xl border border-slate-700">
-        <div className="text-center">
-          <h1 className="text-3xl font-bold text-indigo-400">AstroVerse</h1>
-          <p className="text-slate-400 mt-2">{t('Create your cosmic account')}</p>
-        </div>
-        <form onSubmit={handleSignup} className="space-y-6">
-          <div>
-            <label className="block text-sm font-medium text-slate-300">{t('Email Address')}</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="form-control w-full p-3 mt-1 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-300">{t('Password')}</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="form-control w-full p-3 mt-1 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
-              required
-            />
-          </div>
-          <button type="submit" className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-500 transition-colors rounded-lg font-semibold">
-            {t('Sign Up')}
+    <form onSubmit={submit} className="space-y-4">
+      <label className="block">
+        <span className="mb-1.5 block text-sm font-medium">{t('Email Address')}</span>
+        <input type="email" className="field" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+      </label>
+      <label className="block">
+        <span className="mb-1.5 block text-sm font-medium">{t('Password')}</span>
+        <span className="relative block">
+          <input type={show ? 'text' : 'password'} className="field pr-11" autoComplete="new-password" required minLength={MIN} value={password} onChange={(e) => setPassword(e.target.value)} />
+          <button type="button" onClick={() => setShow((s) => !s)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-faint hover:text-ink" aria-label={show ? 'Hide password' : 'Show password'}>
+            {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
-        </form>
-        <p className="text-center text-sm text-slate-400">
-          {t('Already have an account?')} <a href="/auth/login" className="text-indigo-400 hover:underline">{t('Login')}</a>
-        </p>
-      </div>
-    </div>
+        </span>
+        <span className={clsx('mt-1.5 block text-xs', password && !strongEnough ? 'text-coral' : 'text-faint')}>At least {MIN} characters.</span>
+      </label>
+      {error && <Notice tone="warn" title="Couldn’t create the account">{error}</Notice>}
+      <button className="btn-primary w-full py-3" disabled={busy}>
+        {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Creating account…</> : t('Create account')}
+      </button>
+      <p className="text-center text-xs text-faint">Next, you’ll add your birth details — it takes about a minute.</p>
+      <p className="pt-2 text-center text-sm text-muted">
+        {t('Already have an account?')} <Link href={`/auth/login${params.get('next') ? `?next=${encodeURIComponent(params.get('next')!)}` : ''}`} className="font-semibold text-accent">{t('Log in')}</Link>
+      </p>
+    </form>
+  );
+}
+
+export default function SignupPage() {
+  return (
+    <AuthFrame title="Create your free account" subtitle="Save your chart, add family and friends, and come back to it any time.">
+      <Suspense fallback={null}><SignupForm /></Suspense>
+    </AuthFrame>
   );
 }

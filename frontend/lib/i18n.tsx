@@ -5,6 +5,18 @@ import React, { createContext, useContext, useEffect, useMemo, useState } from '
 export type Language = 'en' | 'hi';
 
 const hi: Record<string, string> = {
+  // Navigation and shell
+  'Your chart': 'आपकी कुंडली', 'Timing & forecasts': 'समय और राशिफल', 'People & numbers': 'लोग और अंक', 'Guidance': 'मार्गदर्शन',
+  'Birth chart': 'जन्म कुंडली', 'Your kundli, planet by planet': 'ग्रह-दर-ग्रह आपकी कुंडली', 'Life areas': 'जीवन के क्षेत्र', 'Zoom into love, career, family…': 'प्रेम, करियर, परिवार को करीब से देखें…',
+  'Life chapters': 'जीवन के अध्याय', 'Which planet rules this phase': 'इस दौर का स्वामी ग्रह', 'Day timing': 'आज का मुहूर्त', 'Best and worst hours today': 'आज के शुभ और अशुभ समय',
+  'Today to the whole year': 'आज से पूरे वर्ष तक', 'Sky right now': 'अभी का आकाश', 'Today’s planets vs. your chart': 'आज के ग्रह बनाम आपकी कुंडली',
+  'Match': 'कुंडली मिलान', 'Compare two birth charts': 'दो कुंडलियों की तुलना', 'Numerology': 'अंक ज्योतिष', 'Your name and life-path numbers': 'आपका नामांक और जीवन पथ अंक',
+  'Ask anything in plain words': 'सरल शब्दों में कुछ भी पूछें', 'Expert tools': 'विशेषज्ञ टूल', '18 classical tables & charts': '18 पारंपरिक तालिकाएँ और कुंडलियाँ',
+  'Learn astrology': 'ज्योतिष सीखें', 'Simple guide & glossary': 'सरल गाइड और शब्दावली', 'Your daily overview': 'आपका दैनिक सारांश',
+  'Plans': 'योजनाएँ', 'Add a person': 'व्यक्ति जोड़ें', 'Sign out': 'साइन आउट', 'Find a feature or term…': 'कोई फ़ीचर या शब्द खोजें…', 'Viewing chart for': 'किसकी कुंडली देख रहे हैं',
+  'Language': 'भाषा', 'Sun sign': 'सूर्य राशि', 'Moon sign': 'चंद्र राशि', 'Rising sign': 'लग्न राशि', 'Big three': 'मुख्य तीन',
+  'Good morning': 'सुप्रभात', 'Good afternoon': 'नमस्कार', 'Good evening': 'शुभ संध्या',
+
   'Log in': 'लॉग इन', 'Create account': 'खाता बनाएँ', 'A thoughtful way to read': 'अपनी कुंडली समझने का', 'your sky.': 'एक सहज तरीका।',
   'Explore your Vedic birth chart, follow the rhythms of the day, and find clear context for the questions that matter to you.': 'अपनी वैदिक जन्म कुंडली देखें, दिन के शुभ-अशुभ समय जानें और अपने महत्वपूर्ण सवालों के स्पष्ट उत्तर पाएँ।',
   'Begin with your birth chart': 'अपनी जन्म कुंडली देखें', 'I have an account': 'मेरा खाता है', 'Astrology for reflection and self-understanding. Readings are interpretive, not guarantees.': 'ज्योतिष आत्मचिंतन और समझ का माध्यम है। यह एक व्याख्या है, निश्चित भविष्यवाणी नहीं।',
@@ -38,15 +50,18 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   };
   useEffect(() => { document.documentElement.lang = language; }, [language]);
   const value = useMemo(() => ({ language, setLanguage, t: (text: string) => language === 'hi' ? (hi[text] || text) : text }), [language]);
-  return <LanguageContext.Provider value={value}>{children}<LanguageSwitcher /></LanguageContext.Provider>;
+  return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
 
 export function useLanguage() { return useContext(LanguageContext); }
 
-function LanguageSwitcher() {
+/** English / हिन्दी toggle. Also sets the language Astro AI answers in. */
+export function LanguageSwitcher({ className = '' }: { className?: string }) {
   const { language, setLanguage } = useLanguage();
-  return <div className="language-switcher" role="group" aria-label="Choose language">
-    <button type="button" onClick={() => setLanguage('en')} aria-pressed={language === 'en'}>English</button>
-    <button type="button" onClick={() => setLanguage('hi')} aria-pressed={language === 'hi'}>हिन्दी</button>
+  return <div role="group" aria-label="Choose language" className={`inline-flex rounded-xl border border-line/[0.1] bg-surface2 p-1 ${className}`}>
+    {([['en', 'English'], ['hi', 'हिन्दी']] as const).map(([code, label]) => (
+      <button key={code} type="button" onClick={() => setLanguage(code)} aria-pressed={language === code}
+        className={`flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition ${language === code ? 'bg-surface text-ink shadow-card' : 'text-muted hover:text-ink'}`}>{label}</button>
+    ))}
   </div>;
 }

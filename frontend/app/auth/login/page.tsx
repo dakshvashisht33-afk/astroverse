@@ -1,66 +1,71 @@
 'use client';
 
-import React, { useState } from 'react';
-import api, { getApiErrorMessage } from '@/lib/api';
-import { useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { Suspense, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Eye, EyeOff, Loader2 } from 'lucide-react';
+import AuthFrame from '@/components/AuthFrame';
+import { Notice } from '@/components/ui';
+import api, { errorMessage, safeNext, setToken } from '@/lib/api';
+import { useAstro } from '@/lib/data';
 import { useLanguage } from '@/lib/i18n';
 
-export default function LoginPage() {
+function LoginForm() {
+  const { t } = useLanguage();
+  const router = useRouter();
+  const params = useSearchParams();
+  const { signedIn } = useAstro();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const router = useRouter();
-  const { t } = useLanguage();
+  const [show, setShow] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setBusy(true); setError(null);
     try {
-      const credentials = new URLSearchParams({ username: email, password });
-      const response = await api.post('/auth/login', credentials, {
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      });
-      localStorage.setItem('token', response.data.access_token);
-      router.push('/onboarding');
-    } catch (error: unknown) {
-      alert(getApiErrorMessage(error, 'Login failed'));
+      const body = new URLSearchParams({ username: email.trim(), password });
+      const res = await api.post('/auth/login', body, { headers: { 'Content-Type': 'application/x-www-form-urlencoded' } });
+      setToken(res.data.access_token);
+      signedIn();
+      router.replace(safeNext(params.get('next')));
+    } catch (err) {
+      setError(errorMessage(err, 'Login failed. Please try again.'));
+      setBusy(false);
     }
   };
 
   return (
-    <div className="auth-shell min-h-screen flex items-center justify-center text-white p-4">
-      <div className="auth-panel max-w-md w-full space-y-8 p-8 bg-slate-800 rounded-xl shadow-2xl border border-slate-700">
-        <div className="text-center">
-          <h1 className="text-3xl font-bold text-indigo-400">AstroVerse</h1>
-          <p className="text-slate-400 mt-2">{t('Welcome back to the cosmos')}</p>
-        </div>
-        <form onSubmit={handleLogin} className="space-y-6">
-          <div>
-            <label className="block text-sm font-medium text-slate-300">{t('Email Address')}</label>
-            <input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="form-control w-full p-3 mt-1 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
-              required
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-slate-300">{t('Password')}</label>
-            <input
-              type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="form-control w-full p-3 mt-1 bg-slate-700 border border-slate-600 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none"
-              required
-            />
-          </div>
-          <button type="submit" className="w-full py-3 px-4 bg-indigo-600 hover:bg-indigo-500 transition-colors rounded-lg font-semibold">
-            {t('Login')}
+    <form onSubmit={submit} className="space-y-4">
+      <label className="block">
+        <span className="mb-1.5 block text-sm font-medium">{t('Email Address')}</span>
+        <input type="email" className="field" autoComplete="email" required autoFocus value={email} onChange={(e) => setEmail(e.target.value)} />
+      </label>
+      <label className="block">
+        <span className="mb-1.5 block text-sm font-medium">{t('Password')}</span>
+        <span className="relative block">
+          <input type={show ? 'text' : 'password'} className="field pr-11" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+          <button type="button" onClick={() => setShow((s) => !s)} className="absolute right-2 top-1/2 -translate-y-1/2 rounded-lg p-1.5 text-faint hover:text-ink" aria-label={show ? 'Hide password' : 'Show password'}>
+            {show ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
-        </form>
-        <p className="text-center text-sm text-slate-400">
-          {t("Don't have an account?")} <a href="/auth/signup" className="text-indigo-400 hover:underline">{t('Sign Up')}</a>
-        </p>
-      </div>
-    </div>
+        </span>
+      </label>
+      {error && <Notice tone="warn" title="Couldn’t log in">{error}</Notice>}
+      <button className="btn-primary w-full py-3" disabled={busy}>
+        {busy ? <><Loader2 className="h-4 w-4 animate-spin" /> Logging in…</> : t('Log in')}
+      </button>
+      <p className="pt-2 text-center text-sm text-muted">
+        {t("Don't have an account?")} <Link href={`/auth/signup${params.get('next') ? `?next=${encodeURIComponent(params.get('next')!)}` : ''}`} className="font-semibold text-accent">{t('Create account')}</Link>
+      </p>
+    </form>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <AuthFrame title="Welcome back" subtitle="Log in to see your chart, today’s timing and your forecasts.">
+      <Suspense fallback={null}><LoginForm /></Suspense>
+    </AuthFrame>
   );
 }

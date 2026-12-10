@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlmodel import Session, select
-from typing import List
+from typing import List, Optional
 from pydantic import BaseModel, Field, field_validator
 from datetime import date, time
 from uuid import UUID
@@ -44,7 +44,7 @@ class BirthDetailOut(BaseModel):
 
 class ProfileUpdate(BaseModel):
     full_name: str
-    gender: str = None
+    gender: Optional[str] = None
     language_preference: str = "en"
     preferred_system: str = "both"
 

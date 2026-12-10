@@ -10,6 +10,7 @@ from .auth import (
 )
 from pydantic import BaseModel, EmailStr
 from sqlalchemy import func
+from uuid import UUID
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -18,7 +19,7 @@ class UserCreate(BaseModel):
     password: str
 
 class UserOut(BaseModel):
-    id: str
+    id: UUID
     email: str
     role: str
 
