@@ -5,9 +5,18 @@ export const TOKEN_KEY = 'token';
 const api = axios.create({
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000',
   headers: { 'Content-Type': 'application/json' },
-  // Fail visibly instead of leaving a page on an endless loading state.
-  timeout: 20000,
+  // The free Render server sleeps when idle and needs up to ~60 s to wake,
+  // so allow for that before failing visibly.
+  timeout: 90000,
 });
+
+let woken = false;
+/** Pings the backend once per visit so a sleeping server starts waking before it's needed. */
+export function wakeServer() {
+  if (woken || typeof window === 'undefined') return;
+  woken = true;
+  api.get('/health', { timeout: 90000 }).catch(() => { woken = false; });
+}
 
 // Attach the login token to every request.
 api.interceptors.request.use((config) => {
@@ -51,7 +60,7 @@ export const errorMessage = (err: unknown, fallback = 'Something went wrong. Ple
         })
         .join(' ');
     }
-    if (err.code === 'ECONNABORTED') return 'The server took too long to answer. Please try again.';
+    if (err.code === 'ECONNABORTED') return 'The server is still waking up. Please wait a few seconds and try again.';
     if (!err.response) return 'Can’t reach the AstroVerse server right now. Please try again in a moment.';
   }
   return fallback;

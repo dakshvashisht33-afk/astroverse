@@ -43,6 +43,7 @@ export default function Onboarding() {
   const hasRealProfiles = profiles.length > 0;
   const [step, setStep] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [slow, setSlow] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [who, setWho] = useState({ full_name: '', relation: '', gender: '', preferred_system: 'both' });
@@ -70,6 +71,7 @@ export default function Onboarding() {
     if (!place) return;
     setSubmitting(true);
     setError(null);
+    const slowTimer = window.setTimeout(() => setSlow(true), 6000);
     try {
       await api.post('/profile/onboard', {
         profile_data: {
@@ -94,8 +96,15 @@ export default function Onboarding() {
       router.push('/dashboard');
     } catch (err) {
       if (isUnauthorized(err)) { signOut(); return; }
+      // A slow server may still have saved the chart: check before asking to retry, so there are no duplicates.
+      try {
+        const { data } = await api.get<{ dob: string; label: string }[]>('/profile/birth-profiles');
+        if (data.some((p) => p.dob === when.dob && p.label === label)) { reload(); router.push('/dashboard'); return; }
+      } catch { /* fall through to the error */ }
       setError(errorMessage(err, 'We couldn’t save your details. Please try again.'));
     } finally {
+      window.clearTimeout(slowTimer);
+      setSlow(false);
       setSubmitting(false);
     }
   };
@@ -276,6 +285,11 @@ export default function Onboarding() {
               </div>
             )}
 
+            {submitting && slow && (
+              <p role="status" className="mt-6 rounded-xl bg-accent/[0.08] p-3 text-sm text-muted">
+                Waking up the AstroVerse server. After a quiet spell this can take up to a minute. Please keep this page open.
+              </p>
+            )}
             <div className="mt-8 flex items-center justify-between gap-3 border-t border-line/[0.08] pt-6">
               <button onClick={() => setStep((s) => s - 1)} disabled={step === 0} className="btn-ghost disabled:invisible">
                 <ArrowLeft className="h-4 w-4" /> Back

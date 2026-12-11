@@ -2,7 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
-import api, { clearToken, errorMessage, getToken, isUnauthorized } from './api';
+import api, { clearToken, errorMessage, getToken, isUnauthorized, wakeServer } from './api';
 import { HOUSES, signFromLongitude } from './astro';
 import type { BirthProfile, ChartData } from './types';
 
@@ -70,6 +70,7 @@ export function AstroProvider({ children }: { children: React.ReactNode }) {
 
   // 1. Who is signed in, and which people (birth profiles) do they have?
   useEffect(() => {
+    wakeServer();
     if (!getToken()) { setStatus('signed-out'); return; }
     let cancelled = false;
     setStatus('loading');
